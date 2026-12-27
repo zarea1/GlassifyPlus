@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Unzip source
@@ -27,7 +27,7 @@ jobs:
       - name: Install prebuilt XcodeGen
         run: |
           set -euo pipefail
-          URL="$(curl -fsSL https://api.github.com/repos/yonaskolb/XcodeGen/releases/latest | jq -r '.assets[] | select(.name=="xcodegen.zip") | .browser_download_url' | head -n 1)"
+          URL="https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip"
           echo "XcodeGen URL: $URL"
           test -n "$URL"
           curl -fsSL -o /tmp/xcodegen.zip "$URL"
