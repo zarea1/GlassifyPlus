@@ -1,4 +1,4 @@
-name: Build GlassifyPlus v1.0 unsigned IPA
+name: Build GlassifyPlus v2.0 unsigned IPA
 
 on:
   push:
@@ -51,20 +51,20 @@ jobs:
           SCHEME="$(xcodebuild -list -json -project "$PROJECT" | jq -r 'if (.project.schemes | index("GlassifyPlus")) then "GlassifyPlus" else .project.schemes[0] end')"
           echo "Scheme: $SCHEME"
           test -n "$SCHEME" && test "$SCHEME" != "null"
-          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=1 build
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' MARKETING_VERSION=2.0 CURRENT_PROJECT_VERSION=2 build
           APP="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
           echo "App: $APP"
           test -n "$APP"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || true
           /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist" || true
-          rm -rf Payload GlassifyPlus-v1.0-unsigned.ipa
+          rm -rf Payload GlassifyPlus-v2.0-unsigned.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
-          zip -r "$GITHUB_WORKSPACE/GlassifyPlus-v1.0-unsigned.ipa" Payload
-          ls -lh "$GITHUB_WORKSPACE/GlassifyPlus-v1.0-unsigned.ipa"
+          zip -r "$GITHUB_WORKSPACE/GlassifyPlus-v2.0-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/GlassifyPlus-v2.0-unsigned.ipa"
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GlassifyPlus-v1.0-unsigned-ipa
-          path: GlassifyPlus-v1.0-unsigned.ipa
+          name: GlassifyPlus-v2.0-unsigned-ipa
+          path: GlassifyPlus-v2.0-unsigned.ipa
           if-no-files-found: error
