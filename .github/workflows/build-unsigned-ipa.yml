@@ -1,0 +1,70 @@
+name: Build GlassifyPlus v1.0 unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip source
+        run: |
+          set -euo pipefail
+          ls -la
+          rm -rf extracted
+          mkdir -p extracted
+          unzip -o GlassifyPlus-source.zip -d extracted
+          find extracted -maxdepth 4 -print | sort
+          PROJECT_YML="$(find extracted -name project.yml -print -quit)"
+          test -n "$PROJECT_YML"
+          SRC_DIR="$(dirname "$PROJECT_YML")"
+          echo "SRC_DIR=$SRC_DIR" >> "$GITHUB_ENV"
+          echo "Source dir: $SRC_DIR"
+          cat "$PROJECT_YML"
+      - name: Install prebuilt XcodeGen
+        run: |
+          set -euo pipefail
+          URL="$(curl -fsSL https://api.github.com/repos/yonaskolb/XcodeGen/releases/latest | jq -r '.assets[] | select(.name=="xcodegen.zip") | .browser_download_url' | head -n 1)"
+          echo "XcodeGen URL: $URL"
+          test -n "$URL"
+          curl -fsSL -o /tmp/xcodegen.zip "$URL"
+          rm -rf /tmp/xcodegen
+          unzip -o /tmp/xcodegen.zip -d /tmp/xcodegen
+          BIN="$(find /tmp/xcodegen -type f -name xcodegen -perm +111 -print -quit)"
+          if [ -z "$BIN" ]; then BIN="$(find /tmp/xcodegen -type f -name xcodegen -print -quit)"; chmod +x "$BIN"; fi
+          test -n "$BIN"
+          echo "$(dirname "$BIN")" >> "$GITHUB_PATH"
+          "$BIN" --version
+      - name: Generate project and build unsigned
+        run: |
+          set -euo pipefail
+          cd "$SRC_DIR"
+          xcodegen generate
+          ls -la
+          PROJECT="$(find . -maxdepth 1 -name '*.xcodeproj' -print -quit)"
+          test -n "$PROJECT"
+          echo "Project: $PROJECT"
+          xcodebuild -list -project "$PROJECT"
+          SCHEME="$(xcodebuild -list -json -project "$PROJECT" | jq -r 'if (.project.schemes | index("GlassifyPlus")) then "GlassifyPlus" else .project.schemes[0] end')"
+          echo "Scheme: $SCHEME"
+          test -n "$SCHEME" && test "$SCHEME" != "null"
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY='' MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=1 build
+          APP="$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -print -quit)"
+          echo "App: $APP"
+          test -n "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist" || true
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist" || true
+          rm -rf Payload GlassifyPlus-v1.0-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r "$GITHUB_WORKSPACE/GlassifyPlus-v1.0-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/GlassifyPlus-v1.0-unsigned.ipa"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassifyPlus-v1.0-unsigned-ipa
+          path: GlassifyPlus-v1.0-unsigned.ipa
+          if-no-files-found: error
